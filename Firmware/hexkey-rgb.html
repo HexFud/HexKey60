@@ -1,0 +1,199 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HexKey RGB</title>
+<style>
+:root{--bg:#0a0a11;--p:#13131e;--b:#25253a;--t:#e9e9f5;--m:#8888a6;--a:#7c5cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 500px at 20% -10%,#1b1233,transparent),var(--bg);color:var(--t);font:14px system-ui,sans-serif;display:grid;grid-template-columns:1fr 380px;gap:14px;padding:14px;min-height:100vh}
+header{grid-column:1/3;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:19px;margin:0 auto 0 0;background:linear-gradient(90deg,#ff3d81,#7c5cff,#27e1ff);-webkit-background-clip:text;color:transparent}
+h3{margin:0 0 10px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--m)}
+.card{background:var(--p);border:1px solid var(--b);border-radius:14px;padding:14px;margin-bottom:12px}
+button,select,input[type=text],input[type=number]{background:#1b1b2b;color:var(--t);border:1px solid var(--b);border-radius:9px;padding:7px 11px;font:inherit}
+button{cursor:pointer;transition:.15s}button:hover:not(:disabled){border-color:var(--a);box-shadow:0 0 12px #7c5cff55}button:disabled{opacity:.4;cursor:not-allowed}
+.pri{background:linear-gradient(90deg,#7c5cff,#27a0ff);border:0}
+.row{display:flex;align-items:center;gap:8px;margin:7px 0}.row label{width:92px;color:var(--m);font-size:12px}.row input[type=range]{flex:1;accent-color:var(--a)}.row output{width:46px;text-align:right;font-variant-numeric:tabular-nums}
+.chip{font-size:11px;padding:3px 9px;border-radius:99px;background:#1b1b2b;border:1px solid var(--b);color:var(--m)}.ok{color:#4dffa6;border-color:#4dffa655}.no{color:#ff6b8b}
+canvas{width:100%;border-radius:12px;background:#0d0d16;display:block}
+.sw{display:flex;gap:6px;align-items:center}.sw input[type=color]{width:38px;height:30px;border:0;background:none;padding:0}.sw input[type=text]{width:84px}
+.big{font-size:26px;font-weight:700}
+</style>
+<header><h1>HEXKEY RGB</h1><span class="chip" id="st">Non connessa</span><span class="chip" id="cap"></span><button class="pri" id="con">Connetti tastiera</button></header>
+<main>
+<div class="card"><canvas id="cv" width="1280" height="400"></canvas>
+<div class="row" style="margin-top:10px"><button id="all">Seleziona tutti</button><button id="none">Nessuno</button><button id="newL">Nuovo livello dalla selezione</button><button id="test">Test catena LED</button><span class="chip" id="load" style="margin-left:auto"></span></div>
+<div class="chip" style="display:inline-block">Clic = seleziona · Maiusc = aggiungi · Digita sul PC per provare Reactive/Ripple (con tastiera collegata arrivano i tasti reali)</div></div>
+<div class="card"><h3>Profili</h3><div class="row"><select id="prof" style="flex:1"></select><button id="pN">Nuovo</button><button id="pD">Duplica</button><button id="pR">Rinomina</button><button id="pX">Elimina</button></div>
+<div class="row"><button id="exp">Esporta JSON</button><button id="imp">Importa JSON</button><button id="rst">Ripristina predefiniti</button></div></div>
+</main>
+<aside>
+<div class="card"><h3>Luminosità</h3><div class="row"><span class="big" id="bv"></span><input type="range" id="br" min="0" max="100" step="0.1"></div><div class="row"><span id="warn" class="chip"></span></div></div>
+<div class="card"><h3>Effetto</h3><div class="row"><label>Livello</label><select id="lay" style="flex:1"></select><button id="delL">✕</button></div><div class="row"><label>Effetto</label><select id="fx" style="flex:1"></select></div><div id="ctl"></div></div>
+<div class="card"><h3>Audio · effetti musicali</h3>
+<div class="row"><button id="aMic">Ingresso</button><button id="aSys">Scheda / schermo</button><button id="aOff" disabled>Stop</button></div>
+<div class="row"><label>Ingresso</label><select id="aDev" style="flex:1;min-width:0"><option value="">Predefinito (microfono)</option></select></div>
+<div class="row"><label>Sensibilità</label><input type="range" id="sens" min="0" max="100"><output id="sensV"></output></div>
+<div style="height:8px;background:#1b1b2b;border-radius:9px;overflow:hidden;margin:8px 0"><i id="mb" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#4dffa6,#ffd24d,#ff4d6d)"></i></div>
+<div class="row"><span class="chip" id="aSt"></span></div>
+<div class="chip" style="display:block;border-radius:9px;line-height:1.5;white-space:normal">Spotify: usa il web player in una scheda di Chrome e condividi quella scheda con «Condividi audio» (le finestre singole, come l\u2019app desktop, non passano audio). Per l\u2019app desktop scegli come ingresso «Monitor of…» (Linux) o «Missaggio stereo» (Windows), poi premi «Ingresso». Senza sorgente gli effetti 🎵 girano in demo.</div></div>
+<div class="card"><h3>Dispositivo e impostazioni</h3>
+<div class="row"><label>FPS invio</label><input type="range" id="fps" min="10" max="60"><output id="fpsV"></output></div>
+<div class="row"><label>Limite USB</label><input type="checkbox" id="lim"><input type="number" id="mA" style="width:80px" min="100" max="3000"> mA <span class="chip">1 LED bianco ≈ 60 mA</span></div>
+<div class="row"><button id="dev">Salva colore sulla tastiera (senza software)</button></div></div>
+</aside>
+<script>
+const $=id=>document.getElementById(id),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),sc=(a,k)=>a.map(v=>v*k);
+const hx=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)),hex=c=>'#'+c.map(v=>Math.round(clamp(v,0,255)).toString(16).padStart(2,'0')).join('');
+const hsv=(h,s,v)=>{h=((h%1)+1)%1*6;const i=Math.floor(h),f=h-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s),m=[[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i%6];return m.map(x=>x*255)};
+const hh=n=>{const x=Math.sin(n*127.1+1.7)*43758.5453;return x-Math.floor(x)};
+// ---- layout (matrice dal netlist: 5 righe x 15 colonne) ----
+const ROWS=[["Esc 1 2 3 4 5 6 7 8 9 0 - = ⌫ `",[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14],{13:2}],["Tab Q W E R T Y U I O P [ ] \\ PgUp",[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14],{0:1.5,13:1.5}],["Caps A S D F G H J K L ; ' Enter PgDn",[0,1,2,3,4,5,6,7,8,9,10,11,13,14],{0:1.75,12:2.25}],["Shift Z X C V B N M , . / Shift ▲ Home",[0,1,2,3,4,5,6,7,8,9,10,12,13,14],{0:2.25,11:1.75}],["Ctrl Win Alt Space Win Fn Ctrl ◀ ▼ ▶",[0,1,2,5,9,10,11,12,13,14],{0:1.25,1:1.25,2:1.25,3:6.25}]];
+const CODE={Esc:'Escape','-':'Minus','=':'Equal','⌫':'Backspace','`':'Backquote',Tab:'Tab','[':'BracketLeft',']':'BracketRight','\\':'Backslash',PgUp:'PageUp',Caps:'CapsLock',';':'Semicolon',"'":'Quote',Enter:'Enter',PgDn:'PageDown',',':'Comma','.':'Period','/':'Slash','▲':'ArrowUp',Home:'Home','◀':'ArrowLeft','▼':'ArrowDown','▶':'ArrowRight',Space:'Space'};
+const K=[],byRC={},byCode={};ROWS.forEach(([ls,cs,w],r)=>{let x=0;ls.split(' ').forEach((l,j)=>{const wd=w[j]||1,k={i:K.length,r,c:cs[j],x,w:wd,l,cx:x+wd/2,cy:r+.5};x+=wd;K.push(k);byRC[r+','+cs[j]]=k;const cd=CODE[l]||(/^[A-Z]$/.test(l)?'Key'+l:/^\d$/.test(l)?'Digit'+l:null);if(cd)byCode[cd]=k})});
+const LED_MAP=K.map(k=>k.i); // indice LED nella catena per ogni tasto (ordine riga per riga: verifica con "Test catena")
+// ---- effetti ----
+const S={hits:{},ev:[],heat:{}};const dirv=p=>{const a=p.dir*Math.PI/180;return[Math.cos(a),Math.sin(a)]};
+const FX={
+static:{n:'Static',u:['c1','v'],f:(k,t,p)=>hx(p.c1)},
+rainbow:{n:'Rainbow',u:['speed','dir','sat','v','flu','intensity'],f:(k,t,p)=>{const[c,s]=dirv(p),u=k.cx*c+k.cy*s;return hsv(u/(16-p.intensity*.12)+t*p.speed*.003,1,1)}},
+wave:{n:'Wave',u:['c1','c2','speed','dir','intensity','sat','v','flu'],f:(k,t,p)=>{const[c,s]=dirv(p),u=k.cx*c+k.cy*s,w=Math.pow(.5+.5*Math.sin(u*.7-t*p.speed*.06),1+(100-p.intensity)*.04);return mix(hx(p.c2),hx(p.c1),w)}},
+breathing:{n:'Breathing',u:['c1','speed','intensity','sat','v','flu'],f:(k,t,p)=>sc(hx(p.c1),1-p.intensity/100+p.intensity/100*(.5+.5*Math.sin(t*p.speed*.05)))},
+reactive:{n:'Reactive',u:['c1','c2','intensity','sat','v','flu'],f:(k,t,p)=>{const a=t-(S.hits[k.i]||-9),f=clamp(1-a/(.2+p.intensity*.03));return mix(sc(hx(p.c2),.1),hx(p.c1),f)}},
+ripple:{n:'Ripple',u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{let v=0;for(const e of S.ev){const a=t-e.t,d=Math.hypot(k.cx-e.x,k.cy-e.y);v+=Math.exp(-((d-a*p.speed*.12)**2)/(.6+p.intensity*.03))*clamp(1-a/3)}return mix(sc(hx(p.c2),.1),hx(p.c1),clamp(v))}},
+cycle:{n:'Color Cycle',u:['speed','sat','v','flu'],f:(k,t,p)=>hsv(t*p.speed*.003,1,1)},
+starlight:{n:'Starlight',u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>mix(sc(hx(p.c2),.08),hx(p.c1),Math.pow(.5+.5*Math.sin(6.283*(t*p.speed*.005+hh(k.i))),2+(100-p.intensity)*.15))},
+fire:{n:'Fire',u:['speed','intensity','sat','v','flu'],f:(k,t,p)=>{const y=k.cy/5,n=.5+.25*Math.sin(k.cx*2.1+t*p.speed*.08)+.25*Math.sin(k.cx*4.3-t*p.speed*.11+k.cy*3),h=clamp(y*.8+.1+(n-.5)*p.intensity*.02);return hsv(h*.13,1,clamp(h*1.5))}},
+meteor:{n:'Meteor',u:['c1','c2','speed','dir','intensity','sat','v','flu'],f:(k,t,p)=>{let v=0,fl=dirv(p)[0]<0;const x=(fl?16-k.cx:k.cx)/16,n=1+Math.round(p.intensity/25);for(let j=0;j<n;j++){const ph=((t*p.speed*.006+hh(j)*3)%1.6)-.3,d=ph-x;if(Math.abs(k.cy-.5-Math.floor(hh(j+9)*5))<.6&&d>=0&&d<.3)v=Math.max(v,1-d/.3)}return mix(sc(hx(p.c2),.05),hx(p.c1),v)}},
+aurora:{n:'Aurora',u:['speed','intensity','sat','v','flu'],f:(k,t,p)=>hsv(.3+.2*Math.sin(k.cx*.25+t*p.speed*.01)+.12*Math.sin(k.cy*.9-t*p.speed*.007),1,clamp(.5+.5*Math.sin(k.cx*.4-t*p.speed*.015+k.cy)*(.4+p.intensity/160)))},
+matrix:{n:'Matrix',u:['c1','speed','intensity','v','flu'],f:(k,t,p)=>{const hd=((t*p.speed*.01+hh(k.c*3.1))%1)*(9+2),d=hd-k.cy,v=d>=0&&d<2+p.intensity*.03?1-d/(2+p.intensity*.03):0;return sc(hx(p.c1),v)}},
+custom:{n:'Custom (gradiente)',u:['c1','c2','c3','speed','dir','intensity','sat','v','flu'],f:(k,t,p)=>{const[c,s]=dirv(p),g=((k.cx*c+k.cy*s)/16*(1+p.intensity/30)+t*p.speed*.003)%1,q=((g%1)+1)%1*3,i=Math.floor(q),C=[p.c1,p.c2,p.c3,p.c1];return mix(hx(C[i]),hx(C[i+1]),q-i)}}};
+// ---- audio (microfono / audio PC) con analisi a 16 bande + beat detection; senza sorgente parte una demo simulata ----
+const A={b:Array(16).fill(0),bass:0,mid:0,treb:0,lvl:0,vu:0,pk:0,avg:0,beat:0,beatN:0,lastB:-9,hue:0,ph:0,rip:[],an:null,ctx:null,data:null,stream:null,src:'demo'};
+function audioTick(t,dt){
+ const B=A.b,raw=Array(16);
+ if(A.an){A.an.getByteFrequencyData(A.data);const bh=A.ctx.sampleRate/A.an.fftSize,g=.25+(ST.sens??60)*.02;
+  for(let i=0;i<16;i++){const lo=Math.max(1,Math.floor(40*Math.pow(350,i/16)/bh)),hi=Math.max(lo+1,Math.floor(40*Math.pow(350,(i+1)/16)/bh));let s=0;for(let j=lo;j<hi;j++)s+=A.data[j];raw[i]=clamp(Math.pow(s/(hi-lo)/255,2)*g*1.6*(1+i*.05))}
+ }else{const kick=Math.exp(-((t*2)%1)*7),hat=Math.exp(-((t*4)%1)*10);
+  for(let i=0;i<16;i++)raw[i]=clamp((.12+.3*(.5+.5*Math.sin(t*(1.1+hh(i)*2.3)+i*1.7)))*(1-i*.02)+(i<4?kick*.7:i<9?kick*.2:hat*.4*hh(Math.floor(t*4)+i)))}
+ const kk=Math.exp(-dt*6);for(let i=0;i<16;i++)B[i]=Math.max(raw[i],B[i]*kk);
+ const av=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=B[i];return s/(b-a)};
+ A.bass=av(0,4);A.mid=av(4,10);A.treb=av(10,16);A.lvl=av(0,16);A.vu=clamp(A.lvl*1.6);A.pk=Math.max(A.vu,A.pk-dt*.4);
+ A.beat*=Math.exp(-dt*5);A.avg+=(A.bass-A.avg)*(1-Math.exp(-dt*2));
+ if(A.bass>A.avg*1.3+.06&&A.bass>.25&&t-A.lastB>.2){A.lastB=t;A.beat=1;A.beatN++;A.hue=(A.hue+.17)%1;A.rip.push({t,x:hh(A.beatN)*16,y:hh(A.beatN+5)*5,h:A.hue});if(A.rip.length>6)A.rip.shift()}
+ A.ph+=dt*(.04+A.lvl*.6);
+ $('mb').style.width=(A.vu*100).toFixed(1)+'%'}
+const aUI=()=>{const on=!!A.an;$('aSt').textContent=on?(A.src=='mic'?'Ingresso audio attivo':'Audio scheda attivo'):'Demo simulata (nessuna sorgente)';$('aSt').className='chip'+(on?' ok':'');$('aOff').disabled=!on};
+async function aDevs(){try{const l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='audioinput'),cur=$('aDev').value;$('aDev').innerHTML='<option value="">Predefinito (microfono)</option>'+l.map(d=>`<option value="${d.deviceId}">${d.label||'Ingresso '+d.deviceId.slice(0,6)}</option>`).join('');$('aDev').value=cur}catch(e){}}
+function aStop(){if(A.stream)A.stream.getTracks().forEach(t=>t.stop());if(A.ctx)A.ctx.close().catch(()=>{});A.an=A.ctx=A.stream=null;A.src='demo';aUI()}
+async function aStart(kind){aStop();try{const o={echoCancellation:false,noiseSuppression:false,autoGainControl:false},id=$('aDev').value,st=kind=='mic'?await navigator.mediaDevices.getUserMedia({audio:id?{...o,deviceId:{exact:id}}:o}):await navigator.mediaDevices.getDisplayMedia({video:true,audio:o,systemAudio:'include'});
+ if(!st.getAudioTracks().length){st.getTracks().forEach(t=>t.stop());return alert('Nessuna traccia audio. Le finestre singole non condividono l\'audio: scegli una scheda del browser (es. Spotify web) e spunta "Condividi audio", oppure usa un ingresso «Monitor» / «Missaggio stereo» dal menù Ingresso.')}
+ st.getVideoTracks().forEach(t=>t.stop());const c=new AudioContext(),an=c.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.5;c.createMediaStreamSource(st).connect(an);
+ c.resume&&c.resume();A.ctx=c;A.an=an;A.data=new Uint8Array(an.frequencyBinCount);A.stream=st;A.src=kind;st.getAudioTracks()[0].onended=aStop;aUI();aDevs()}catch(e){alert('Audio non disponibile: '+e.message)}}
+$('aMic').onclick=()=>aStart('mic');$('aSys').onclick=()=>aStart('sys');$('aOff').onclick=aStop;$('aDev').onchange=()=>{if(A.src=='mic')aStart('mic')};if(navigator.mediaDevices){navigator.mediaDevices.ondevicechange=aDevs;aDevs()}
+$('sens').oninput=e=>{ST.sens=+e.target.value;$('sensV').textContent=ST.sens;save()};aUI();
+// ---- nuovi effetti ----
+const gb=k=>clamp(Math.floor(k.cx),0,15),rb=k=>4-k.r,cen=k=>Math.hypot((k.cx-8)/8,(k.cy-2.5)/2.5),ang=k=>Math.atan2((k.cy-2.5)/2.5,(k.cx-8)/8),TAU=6.2832;
+const lifeSeed=s=>{for(let i=0;i<75;i++){s.g[i]=Math.random()<.32?1:0;s.age[i]=s.g[i]}s.gen=0;s.prev=''};
+Object.assign(FX,{
+// musica
+spectrum:{n:'Spettro',d:{c1:'#00ff88',c2:'#ff2d55',flu:6},u:['c1','c2','sat','v','flu'],f:(k,t,p)=>{const v=clamp(A.b[gb(k)]*5.2-rb(k));return sc(mix(hx(p.c1),hx(p.c2),rb(k)/4),Math.max(.04,v))}},
+mirror:{n:'Spettro speculare',d:{c1:'#27e1ff',c2:'#ff3d81',flu:6},u:['c1','c2','sat','v','flu'],f:(k,t,p)=>{const i=clamp(Math.floor(Math.abs(k.cx-8)*2),0,15),v=clamp(A.b[i]*2.6+.3-Math.abs(k.cy-2.5));return sc(mix(hx(p.c1),hx(p.c2),i/15),Math.max(.04,v))}},
+eq3:{n:'Equalizer 3 bande',d:{c1:'#ff2d55',c2:'#ffd24d',c3:'#27e1ff',flu:6},u:['c1','c2','c3','sat','v','flu'],f:(k,t,p)=>{const z=k.cx<5.33?0:k.cx<10.66?1:2,l=[A.bass*1.1,A.mid*1.5,A.treb*1.5][z];return sc(hx([p.c1,p.c2,p.c3][z]),Math.max(.04,clamp(l*5.5-rb(k))))}},
+vu:{n:'VU meter',d:{flu:6},u:['sat','v','flu'],f:(k,t,p)=>{const x=k.cx/16;if(Math.abs(x-A.pk)<.04)return[255,255,255];return sc(hsv(.33*(1-x),1,1),Math.max(.04,clamp((A.vu-x)*14+.2)))}},
+bpulse:{n:'Bass pulse',d:{c1:'#ff2d55',c2:'#2d2dff',flu:6},u:['c1','c2','intensity','sat','v','flu'],f:(k,t,p)=>mix(sc(hx(p.c2),.15),hx(p.c1),clamp(A.bass*(.8+p.intensity/40)*1.2-cen(k)*.5))},
+bflash:{n:'Beat flash',d:{c2:'#101020',flu:4},u:['c2','intensity','sat','v','flu'],f:(k,t,p)=>mix(sc(hx(p.c2),.5),hsv(A.hue+k.cx*.01,1,1),Math.pow(A.beat,3-p.intensity*.025))},
+arainbow:{n:'Arcobaleno audio',d:{flu:8},u:['intensity','sat','v','flu'],f:(k,t,p)=>hsv(k.cx/16*(.3+p.intensity/60)+A.ph,1,.12+.88*clamp(A.b[gb(k)]*1.1+A.lvl*.5))},
+mripple:{n:'Onde sui beat',d:{c2:'#06061a',speed:50,flu:6},u:['c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{let c=sc(hx(p.c2),.5);for(const e of A.rip){const a=t-e.t,d=Math.hypot(k.cx-e.x,k.cy-e.y),w=Math.exp(-((d-a*(2+p.speed*.14))**2)/(.4+p.intensity*.02))*clamp(1-a/1.6);if(w>.01){const h=hsv(e.h,1,1);c=c.map((v,j)=>v+h[j]*w)}}return c.map(v=>Math.min(255,v))}},
+tspark:{n:'Scintille acuti',d:{c1:'#ffffff',c2:'#7c5cff',flu:3},u:['c1','c2','intensity','sat','v','flu'],f:(k,t,p)=>{const sl=t*18,n=Math.floor(sl),on=hh(k.i*7.3+n*1.37)<clamp(A.treb*(.5+p.intensity/60)*1.6+A.beat*.15);return on?sc(mix(hx(p.c1),hx(p.c2),hh(k.i+n)),1-(sl-n)*.7):sc(hx(p.c2),.05)}},
+afire:{n:'Fuoco audio',d:{flu:6},u:['intensity','sat','v','flu'],f:(k,t,p)=>{const n=.5+.25*Math.sin(k.cx*2.1+t*8)+.25*Math.sin(k.cx*4.3-t*11+k.cy*3),yb=(4.5-k.cy)/5,h=(A.b[gb(k)]*1.2+A.bass*.5)*(.6+p.intensity/60),v=clamp(h*1.3-yb*1.2+(n-.5)*.5+.05);return hsv(v*.14,1,clamp(v*1.6))}},
+mwave:{n:'Onda musicale',d:{c1:'#00e5ff',c2:'#ff2d9a',flu:6},u:['c1','c2','intensity','sat','v','flu'],f:(k,t,p)=>{const w=.5+.5*Math.sin(k.cx*.8+A.ph*18+Math.sin(k.cy*1.3+A.ph*7)*1.5);return sc(mix(hx(p.c2),hx(p.c1),w),.1+.9*clamp((A.lvl*1.6+A.beat*.4)*(.5+p.intensity/60)*w+A.lvl*.4))}},
+// digitando
+rreact:{n:'Reactive arcobaleno',d:{c2:'#0b0b14',speed:50,intensity:50},u:['c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>mix(sc(hx(p.c2),.5),hsv(k.cx/16+t*p.speed*.004,1,1),clamp(1-(t-(S.hits[k.i]||-9))/(.3+p.intensity*.03)))},
+cross:{n:'Croce',d:{c1:'#27e1ff',c2:'#07070f',speed:50,intensity:50},u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{let v=0;for(const e of S.ev){const a=t-e.t,rc=a*(6+p.speed*.2)+.5,fd=clamp(1-a/(.5+p.intensity*.03));if((k.r==e.r&&Math.abs(k.cx-e.x)<rc)||(Math.abs(k.cx-e.x)<.75&&Math.abs(k.cy-e.y)<rc*.4))v=Math.max(v,fd)}return mix(hx(p.c2),hx(p.c1),v)}},
+splash:{n:'Splash colorato',d:{c2:'#06060f',speed:50,intensity:50},u:['c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{let c=hx(p.c2);for(const e of S.ev){const a=t-e.t,d=Math.hypot(k.cx-e.x,k.cy-e.y),w=Math.exp(-((d-a*(3+p.speed*.14))**2)/(.5+p.intensity*.02))*clamp(1-a/2.5);if(w>.01){const h=hsv(e.h,1,1);c=c.map((v,j)=>v+h[j]*w)}}return c.map(v=>Math.min(255,v))}},
+heatmap:{n:'Heatmap digitazione',d:{intensity:50},u:['intensity','sat','v','flu'],f:(k,t,p)=>{const h=clamp((S.heat[k.i]||0)*(.6+p.intensity/50));return hsv(.66-.66*h,1,clamp(.1+h*1.2))}},
+// pattern e animazioni
+plasma:{n:'Plasma',d:{speed:50,intensity:50},u:['speed','intensity','sat','v','flu'],f:(k,t,p)=>{const s=t*p.speed*.03,a=Math.sin(k.cx*.7+s)+Math.sin(k.cy*1.3+s*.7)+Math.sin((k.cx+k.cy)*.5+s*1.3)+Math.sin(Math.hypot(k.cx-8+4*Math.sin(s*.3),k.cy-2.5+2*Math.cos(s*.4))*.9);return hsv(a/8*(.4+p.intensity/60)+.5+s*.02,1,.75+.25*Math.sin(a))}},
+radial:{n:'Radiale',d:{speed:50,intensity:50},u:['speed','intensity','sat','v','flu'],f:(k,t,p)=>hsv(Math.hypot((k.cx-8)*.6,k.cy-2.5)*(.05+p.intensity*.003)-t*p.speed*.004,1,1)},
+pinwheel:{n:'Girandola',d:{speed:50,intensity:25},u:['speed','intensity','sat','v','flu'],f:(k,t,p)=>hsv(ang(k)/TAU*(1+Math.round(p.intensity/25))+t*p.speed*.004,1,1)},
+wipe:{n:'Color wipe',d:{c1:'#ff2d55',c2:'#27e1ff',c3:'#7c5cff',speed:40,dir:0},u:['c1','c2','c3','speed','dir','sat','v','flu'],f:(k,t,p)=>{const[c,s]=dirv(p),x=t*p.speed*.01,i=Math.floor(x),u=((k.cx-8)*c+(k.cy-2.5)*s)/(8*Math.abs(c)+2.5*Math.abs(s)),C=[p.c1,p.c2,p.c3];return mix(hx(C[i%3]),hx(C[(i+1)%3]),clamp(((x-i)*2.6-1.3-u)/.3))}},
+checker:{n:'Scacchiera',d:{c1:'#ff2d55',c2:'#2d2dff',speed:40,intensity:50},u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{const w=clamp(.5+Math.sin(t*p.speed*.06)*(.5+p.intensity/50));return mix(hx(p.c2),hx(p.c1),(k.c+k.r)%2?w:1-w)}},
+ocean:{n:'Oceano',d:{c1:'#00d0ff',c2:'#04206e',speed:50},u:['c1','c2','speed','sat','v','flu'],f:(k,t,p)=>{const s=t*p.speed*.04,a=Math.sin(k.cx*.5+s+k.cy*.6)+Math.sin(k.cx*.9-s*1.4+k.cy*1.7),c=mix(hx(p.c2),hx(p.c1),clamp(.5+a*.28));return mix(c,[255,255,255],clamp((a-1.5)*2))}},
+lava:{n:'Lava lamp',d:{c1:'#ff5a00',c2:'#30000c',speed:40,intensity:50},u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{const s=t*p.speed*.03;let v=0;for(let j=0;j<4;j++){const dx=(k.cx-8-7*Math.sin(s*(.5+.17*j)+j*2))*.5,dy=k.cy-2.5-2*Math.cos(s*(.4+.13*j)+j);v+=Math.exp(-(dx*dx+dy*dy)/(.8+p.intensity*.03))}return mix(mix(hx(p.c2),hx(p.c1),clamp(v)),[255,224,138],clamp(v-1)*.8)}},
+storm:{n:'Temporale',d:{c1:'#e8f0ff',c2:'#0a1230',speed:50},u:['c1','c2','speed','sat','v','flu'],f:(k,t,p)=>{const x=t*(.15+p.speed*.006),c=Math.floor(x),ph=x-c,on=hh(c*1.9)<.7?1:0,d=Math.abs(k.cx/16-hh(c+4)),fl=on*Math.exp(-ph*9)*(.55+.45*Math.pow(Math.sin(ph*70),2))*(1-d*.7);return mix(hx(p.c2),hx(p.c1),clamp(fl))}},
+fireflies:{n:'Lucciole',d:{c1:'#d6ff3a',c2:'#021a08',speed:40,intensity:50},u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{const s=t*p.speed*.03,n=4+Math.round(p.intensity/10);let v=0;for(let j=0;j<n;j++){const dx=k.cx-8-7.5*Math.sin(s*(.3+hh(j)*.5)+j*7),dy=k.cy-2.5-2.2*Math.sin(s*(.4+hh(j+9)*.5)+j*3);v+=Math.exp(-(dx*dx+dy*dy)/1.2)*(.5+.5*Math.sin(t*(1+hh(j+4)*2)+j))}return mix(hx(p.c2),hx(p.c1),clamp(v))}},
+drops:{n:'Gocce',d:{c1:'#27e1ff',c2:'#001526',speed:50,intensity:50},u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{let v=0;const n=2+Math.round(p.intensity/20);for(let j=0;j<n;j++){const u=t*p.speed*.008+hh(j+3)*5,c=Math.floor(u),ph=u-c,d=Math.hypot(k.cx-hh(j*13+c*3.7)*16,k.cy-hh(j*7+c*5.1+2)*5);v+=Math.exp(-((d-ph*7)**2)/.5)*(1-ph)}return mix(hx(p.c2),hx(p.c1),clamp(v))}},
+scanner:{n:'Scanner',d:{c1:'#ff1020',c2:'#100004',speed:50,intensity:50},u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{const d=k.cx/16-(.5-.5*Math.cos(t*p.speed*.05));return mix(hx(p.c2),hx(p.c1),Math.exp(-d*d/(.004+p.intensity*.0004)))}},
+police:{n:'Polizia',d:{c1:'#ff0000',c2:'#0033ff',speed:50},u:['c1','c2','speed','sat','v','flu'],f:(k,t,p)=>{const x=t*p.speed*.08,s=Math.floor(x)%8,f=1-(x%1)*.6,l=k.cx<8;return sc(hx(l?p.c1:p.c2),(l?(s==0||s==2):(s==4||s==6))?f:.03)}},
+confetti:{n:'Coriandoli',d:{speed:50,intensity:50},u:['speed','intensity','sat','v','flu'],f:(k,t,p)=>{const x=t*p.speed*.05+hh(k.i)*10,c=Math.floor(x);return hh(k.i*3.3+c)<.1+p.intensity*.006?sc(hsv(hh(k.i+c*1.7),1,1),1-(x-c)):[0,0,0]}},
+heartbeat:{n:'Battito',d:{c1:'#ff1744',c2:'#12000a',speed:50},u:['c1','c2','speed','sat','v','flu'],f:(k,t,p)=>{const x=(t*p.speed*.02)%1,v=Math.exp(-(((x-.05)*14)**2))+.7*Math.exp(-(((x-.25)*14)**2));return mix(hx(p.c2),hx(p.c1),clamp(v*(1-cen(k)*.25)))}},
+radar:{n:'Radar',d:{c1:'#00ff5a',c2:'#001a08',speed:50,intensity:50},u:['c1','c2','speed','intensity','sat','v','flu'],f:(k,t,p)=>{const df=(((t*p.speed*.02-ang(k))%TAU)+TAU)%TAU;return mix(hx(p.c2),hx(p.c1),Math.exp(-df*(1+(100-p.intensity)*.04)))}},
+life:{n:'Game of Life',d:{c1:'#4dffa6',c2:'#02140c',speed:50,flu:35},u:['c1','c2','speed','sat','v','flu'],
+ s:(ly,t,dt,p)=>{let s=ly.st;if(!s||s.k!='life'){s=ly.st={k:'life',g:new Uint8Array(75),age:new Uint8Array(75),acc:0};lifeSeed(s)}s.acc+=dt;if(s.acc<.7-p.speed*.0062)return;s.acc=0;const n=new Uint8Array(75);let pop=0;
+  for(let r=0;r<5;r++)for(let c=0;c<15;c++){let m=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(a||b)m+=s.g[((r+a+5)%5)*15+(c+b+15)%15];const i=r*15+c,v=s.g[i]?(m==2||m==3):m==3;n[i]=v?1:0;s.age[i]=v?Math.min(250,s.age[i]+1):0;pop+=n[i]}
+  const cur=s.g.join(''),h=n.join('');if(pop<4||h==cur||h==s.prev||++s.gen>120)lifeSeed(s);else{s.prev=cur;s.g=n}},
+ f:(k,t,p,ly)=>{const s=ly&&ly.st;if(!s||s.k!='life')return[0,0,0];const i=k.r*15+k.c;return s.g[i]?mix(hx(p.c1),[255,255,255],s.age[i]<2?.55:0):hx(p.c2)}}
+});
+FX.matrix.d={c1:'#00ff5a'};
+const GR=[['Base',['static','rainbow','wave','breathing','cycle','custom','plasma','radial','pinwheel','wipe','checker']],['Digitando',['reactive','ripple','rreact','cross','splash','heatmap']],['🎵 Musica',['spectrum','mirror','eq3','vu','bpulse','bflash','arainbow','mripple','tspark','afire','mwave']],['Natura',['starlight','fire','aurora','ocean','lava','storm','fireflies','drops']],['Animati',['meteor','matrix','scanner','police','confetti','heartbeat','radar','life']]];
+function tick(t,dt){audioTick(t,dt);const H=S.heat;for(const i in H){H[i]*=Math.exp(-dt*.3);if(H[i]<.003)delete H[i]}}
+const DEF={fx:'rainbow',c1:'#7c5cff',c2:'#00e5ff',c3:'#ff3d81',speed:50,dir:0,intensity:50,sat:100,v:100,flu:20};
+const LBL={c1:'Colore 1',c2:'Colore 2',c3:'Colore 3',speed:'Velocità',dir:'Direzione °',intensity:'Intensità',sat:'Saturazione',v:'Lum. effetto',flu:'Fluidità'};
+const L=(fx,o={})=>({keys:null,p:{...DEF,fx,...o}});
+const PRESETS=()=>[{name:'Gaming',br:100,layers:[L('wave',{c1:'#ff2d55',c2:'#2d2dff',speed:60})]},{name:'Lavoro',br:45,layers:[L('static',{c1:'#cfe3ff'})]},{name:'Notte',br:12,layers:[L('breathing',{c1:'#ff7a29',speed:20})]},{name:'Rainbow',br:80,layers:[L('rainbow')]},{name:'Minimal',br:30,layers:[L('static',{c1:'#ffffff'})]}];
+let ST;const load=()=>{try{ST=JSON.parse(localStorage.hk)}catch{}if(!ST||!ST.profiles)ST={profiles:PRESETS(),active:0,fps:30,lim:false,mA:500}};load();
+const strip=(k,v)=>k==='sm'||k==='st'?undefined:v,save=()=>localStorage.hk=JSON.stringify(ST,strip);
+let li=0;const P=()=>ST.profiles[ST.active],LY=()=>P().layers[li]||(li=0,P().layers[0]);
+// ---- UI ----
+function ui(){$('prof').innerHTML=ST.profiles.map((p,i)=>`<option value=${i}>${p.name}</option>`).join('');$('prof').value=ST.active;
+$('lay').innerHTML=P().layers.map((l,i)=>`<option value=${i}>${i?'Livello '+i+' ('+l.keys.length+' tasti)':'Globale'}</option>`).join('');$('lay').value=li;$('delL').disabled=!li;
+$('fx').innerHTML=GR.map(([g,ids])=>`<optgroup label="${g}">${ids.map(k=>`<option value=${k}>${FX[k].n}</option>`).join('')}</optgroup>`).join('');const p=LY().p;$('fx').value=p.fx;
+$('ctl').innerHTML=FX[p.fx].u.map(u=>/^c\d$/.test(u)?`<div class=row><label>${LBL[u]}</label><div class=sw><input type=color data-k=${u} value=${p[u]}><input type=text data-k=${u} value=${p[u]} maxlength=7></div></div>`:`<div class=row><label>${LBL[u]}</label><input type=range data-k=${u} min=0 max=${u=='dir'?360:100} value=${p[u]}><output>${p[u]}</output></div>`).join('');
+$('sens').value=ST.sens??60;$('sensV').textContent=ST.sens??60;$('br').value=P().br;$('bv').textContent=P().br+'%';$('fps').value=ST.fps;$('fpsV').textContent=ST.fps;$('lim').checked=ST.lim;$('mA').value=ST.mA;save()}
+$('ctl').oninput=e=>{const k=e.target.dataset.k;if(!k)return;let v=e.target.type=='range'?+e.target.value:e.target.value;if(/^c/.test(k)&&!/^#[0-9a-f]{6}$/i.test(v))return;LY().p[k]=v;if(e.target.type=='range')e.target.nextSibling.textContent=v;else e.target.parentNode.querySelectorAll('input').forEach(i=>i.value=v);save()};
+$('fx').onchange=e=>{const p=LY().p;p.fx=e.target.value;Object.assign(p,FX[p.fx].d||{});ui()};
+$('br').oninput=e=>{P().br=+e.target.value;$('bv').textContent=P().br+'%';save()};
+$('lay').onchange=e=>{li=+e.target.value;ui()};$('prof').onchange=e=>{ST.active=+e.target.value;li=0;ui()};
+$('delL').onclick=()=>{P().layers.splice(li,1);li=0;ui()};
+$('newL').onclick=()=>{if(!sel.size)return alert('Seleziona prima dei tasti');P().layers.push({keys:[...sel],p:{...LY().p}});li=P().layers.length-1;ui()};
+$('pN').onclick=()=>{ST.profiles.push({name:'Profilo '+(ST.profiles.length+1),br:60,layers:[L('static')]});ST.active=ST.profiles.length-1;li=0;ui()};
+$('pD').onclick=()=>{const c=JSON.parse(JSON.stringify(P(),strip));c.name+=' copia';ST.profiles.push(c);ST.active=ST.profiles.length-1;ui()};
+$('pR').onclick=()=>{const n=prompt('Nome profilo',P().name);if(n){P().name=n;ui()}};
+$('pX').onclick=()=>{if(ST.profiles.length>1&&confirm('Eliminare il profilo?')){ST.profiles.splice(ST.active,1);ST.active=0;li=0;ui()}};
+$('rst').onclick=()=>{if(confirm('Ripristinare profili e impostazioni predefiniti?')){localStorage.removeItem('hk');load();li=0;ui()}};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(P(),strip)]));a.download=P().name+'.json';a.click()};
+$('imp').onclick=()=>{const i=document.createElement('input');i.type='file';i.onchange=async()=>{try{ST.profiles.push(JSON.parse(await i.files[0].text()));ST.active=ST.profiles.length-1;ui()}catch{alert('File non valido')}};i.click()};
+$('fps').oninput=e=>{ST.fps=+e.target.value;$('fpsV').textContent=ST.fps;save()};$('lim').onchange=e=>{ST.lim=e.target.checked;save()};$('mA').onchange=e=>{ST.mA=+e.target.value;save()};
+// ---- selezione ----
+const sel=new Set(),cv=$('cv'),g=cv.getContext('2d'),U=cv.width/16.2;
+cv.onmousedown=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*cv.width/U-.1,y=(e.clientY-r.top)/r.height*cv.height/U-.1,k=K.find(k=>x>=k.x&&x<k.x+k.w&&y>=k.r&&y<k.r+1);if(!k){if(!e.shiftKey)sel.clear();return}if(!e.shiftKey)sel.clear();sel.has(k.i)&&e.shiftKey?sel.delete(k.i):sel.add(k.i);hit(k)};
+$('all').onclick=()=>K.forEach(k=>sel.add(k.i));$('none').onclick=()=>sel.clear();
+const hit=k=>{const t=performance.now()/1e3;S.hits[k.i]=t;S.heat[k.i]=Math.min(1.5,(S.heat[k.i]||0)+.3);S.ev.push({x:k.cx,y:k.cy,r:k.r,t,h:Math.random()});if(S.ev.length>12)S.ev.shift()};
+addEventListener('keydown',e=>{if(e.repeat||/INPUT|SELECT/.test(e.target.tagName)&&e.target.type=='text')return;const k=byCode[e.code];if(k)hit(k)});
+// ---- render ----
+let testI=-1;$('test').onclick=()=>{testI=0;const id=setInterval(()=>{if(++testI>=K.length){testI=-1;clearInterval(id)}},180)};
+let out=K.map(()=>[0,0,0]),prev=0;
+function frame(now){try{frame0(now)}catch(e){console.error('frame',e);const w=$('warn');w.textContent='Errore: '+e.message;w.className='chip no'}requestAnimationFrame(frame)}
+function frame0(now){const t=now/1e3,dt=Math.min(.1,t-prev);prev=t;tick(t,dt);const raw=K.map(()=>[0,0,0]);
+ P().layers.forEach((ly,li)=>{const p=ly.p,fx=FX[p.fx],f=fx.f,tau=p.flu/100*.6;ly.sm=ly.sm||{};try{fx.s&&fx.s(ly,t,dt,p)}catch(e){console.error(e)}for(const k of ly.keys?ly.keys.map(i=>K[i]).filter(Boolean):K){let c;try{c=f(k,t,p,ly).map(v=>Number.isFinite(v)?v:0)}catch(e){c=[0,0,0]}const gr=(c[0]+c[1]+c[2])/3;c=sc(c.map(v=>gr+(v-gr)*p.sat/100*(p.fx=='static'?1:1)),p.v/100);const o=ly.sm[k.i];if(tau>0&&o)c=mix(o,c,1-Math.exp(-dt/tau));ly.sm[k.i]=c;raw[k.i]=c}});
+ const b=P().br/100;out=raw.map((c,i)=>testI>=0?(i==testI?[255,255,255]:[0,0,0]):sc(c,b).map(v=>clamp(v,0,255)));
+ const mA=out.reduce((s,c)=>s+(c[0]+c[1]+c[2])/765*60,0);let kk=1;if(ST.lim&&mA>ST.mA)kk=ST.mA/mA;if(kk<1)out=out.map(c=>sc(c,kk));
+ $('load').textContent='≈ '+Math.round(mA*kk)+' mA'+(kk<1?' (limitato)':'');const w=$('warn');w.textContent=mA>500&&!ST.lim?'⚠ Oltre 500 mA USB: attiva il limite se la tastiera si riavvia':'Assorbimento nei limiti USB';w.className='chip '+(mA>500&&!ST.lim?'no':'ok');
+ if(document.hidden)return;
+ g.clearRect(0,0,cv.width,cv.height);g.font='bold 14px system-ui';g.textAlign='center';
+ K.forEach(k=>{const c=out[k.i],x=(k.x+.1)*U+4,y=(k.r+.1)*U+4,w=k.w*U-8,h=U-8,col=`rgb(${c.map(Math.round)})`;g.shadowColor=col;g.shadowBlur=Math.max(c[0],c[1],c[2])/255*22;g.fillStyle=`rgb(${c.map(v=>12+v*.88)})`;g.beginPath();g.roundRect(x,y,w,h,9);g.fill();g.shadowBlur=0;g.lineWidth=sel.has(k.i)?3:1;g.strokeStyle=sel.has(k.i)?'#fff':'#2d2d44';g.stroke();g.fillStyle=(c[0]+c[1]+c[2])/3>120?'#000':'#9a9ab8';g.fillText(k.l,x+w/2,y+h/2+5)});}
+requestAnimationFrame(frame);
+// ---- driver hardware: QMK Raw HID (WebHID) ----
+let dev=null,busy=false,lastTx=0,lastKey='';
+const tx=a=>{const b=new Uint8Array(32);b.set(a);return dev.sendReport(0,b)};
+async function open(d){try{if(!d.opened)await d.open();dev=d;d.oninputreport=e=>{if(e.data.getUint8(0)==0x20&&e.data.getUint8(3)){const k=byRC[e.data.getUint8(1)+','+e.data.getUint8(2)];k&&hit(k)}};await tx([2,1]);$('st').textContent='Connessa: '+d.productName;$('st').className='chip ok';$('con').textContent='Disconnetti';$('dev').disabled=false;caps()}catch(e){alert('Connessione fallita: '+e.message+'\nSu Linux serve la regola udev (vedi README).')}}
+function caps(){$('cap').innerHTML=dev?'Per-tasto <b class=ok>sì</b> · Eventi tasti <b class=ok>sì</b> · Salvataggio <b class=ok>sì</b>':'Per-tasto <b class=no>n/d</b> · Eventi tasti <b class=no>solo browser</b> · Salvataggio <b class=no>n/d</b> (anteprima)'}
+$('con').onclick=async()=>{if(!navigator.hid)return alert('Serve Chrome/Edge (WebHID).');if(dev){await tx([2,0]);await dev.close();dev=null;$('st').textContent='Non connessa';$('st').className='chip';$('con').textContent='Connetti tastiera';$('dev').disabled=true;caps();return}const[d]=await navigator.hid.requestDevice({filters:[{usagePage:0xFF60,usage:0x61}]});d&&open(d)};
+$('dev').onclick=async()=>{const c=hx(P().layers[0].p.c1),m=Math.max(...c),mn=Math.min(...c),d=m-mn;let h=0;if(d){h=m==c[0]?((c[1]-c[2])/d+6)%6:m==c[1]?(c[2]-c[0])/d+2:(c[0]-c[1])/d+4}await tx([3,Math.round(h/6*255)&255,m?Math.round(d/m*255):0,Math.round(m*P().br/100)]);alert('Colore salvato nella EEPROM della tastiera (usa Colore 1 del livello Globale e la luminosità attuale).')};
+async function pump0(){if(dev&&!busy){const now=performance.now(),key=out.map(c=>c.map(Math.round).join()).join('|');if(now-lastTx>1000/ST.fps&&(key!=lastKey||now-lastTx>500)){busy=true;lastTx=now;lastKey=key;try{const d=new Array(NLEDS*3);K.forEach(k=>{const l=LED_MAP[k.i];d.splice(l*3,3,...out[k.i].map(Math.round))});for(let s=0;s<NLEDS;s+=9)await tx([0x10,s,Math.min(9,NLEDS-s),...d.slice(s*3,(s+9)*3)]);await tx([0x11])}catch(e){dev=null}busy=false}}}
+function pump(){pump0();requestAnimationFrame(pump)}
+const NLEDS=K.length;requestAnimationFrame(pump);
+if(navigator.hid){navigator.hid.getDevices().then(l=>{const d=l.find(x=>x.collections.some(c=>c.usagePage==0xFF60));d&&open(d)});navigator.hid.onconnect=e=>!dev&&open(e.device)}
+$('dev').disabled=true;caps();ui();
+// ---- sfondo: con la pagina nascosta requestAnimationFrame si ferma; un timer in un Worker (non rallentato dal browser) continua a calcolare e inviare i colori ----
+{const bg=()=>{if(document.hidden){try{frame0(performance.now())}catch(e){}pump0()}};
+ try{const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));wk.onmessage=bg}catch(e){setInterval(bg,33)}
+ try{navigator.locks&&navigator.locks.request('hexkey-alive',()=>new Promise(()=>{}))}catch(e){}}
+</script>
